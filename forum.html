@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>黑鱼论坛 · 黑鱼集团</title>
 <style>
 :root{--blue:#00a1d6;--pink:#fb7299;--ink:#18191c;--sub:#9499a0;--line:#e3e5e7;--bg:#f6f7f8}
@@ -55,7 +55,29 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"P
 .inbox div{padding:6px 0;border-bottom:1px solid var(--line)}
 .ntc{color:var(--sub);font-size:12.5px;margin-top:8px}
 .fab{position:fixed;right:18px;bottom:20px;background:var(--pink);color:#fff;border:none;border-radius:999px;padding:12px 20px;font-size:15px;font-weight:700;box-shadow:0 8px 20px rgba(251,114,153,.4);cursor:pointer;z-index:40}
-@media(max-width:760px){.side{display:none}.wrap{padding:10px}.top{padding:8px 10px}}
+@media(max-width:760px){
+ html,body{width:100%;overflow-x:hidden}
+ .side{display:none}
+ .wrap{padding:8px;gap:0}
+ .main{width:100%;min-width:0}
+ .top{padding:8px 10px;gap:8px;flex-wrap:wrap;max-width:none}
+ .logo{font-size:18px}
+ .search{flex:1 1 120px;min-width:0;font-size:14px;padding:8px 10px}
+ .btn{padding:7px 11px;font-size:13px}
+ .card,.post{padding:12px;border-radius:8px;margin-bottom:8px}
+ .post h3{font-size:16px}
+ .post p{font-size:13.5px}
+ .meta{gap:10px}
+ .tabs button{padding:6px 12px;font-size:13px}
+ .mask{padding:10px 6px;align-items:flex-start}
+ .modal{max-width:none;padding:16px;border-radius:10px}
+ .modal h2{font-size:18px}
+ .modal input,.modal textarea,.modal select{font-size:15px;padding:10px}
+ .fab{padding:10px 16px;font-size:14px;bottom:14px;right:12px}
+ .reply .body{font-size:13.5px}
+ .detail .content{font-size:15px}
+}
+@media(max-width:420px){.top{padding:6px 8px}.search{flex-basis:100%;order:5}}
 </style></head><body>
 <div class="top"><div class="logo">黑鱼论坛</div>
   <input class="search" id="q" placeholder="搜索帖子 / 话题">
