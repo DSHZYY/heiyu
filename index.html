@@ -78,16 +78,16 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"P
 <script>
 (function(){
 const $=id=>document.getElementById(id);
-const KEY='heiyu_forum_v1', MAIL='heiyu@example.com';
+const KEY='heiyu_forum_v2', MAIL='heiyu@example.com';
 function hash(s){var h=2166136261;s='feiyu::'+s;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return 'h'+(h>>>0).toString(16);}
 function now(){return Date.now()}
 function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
 function save(d){localStorage.setItem(KEY,JSON.stringify(d))}
 let D=load();
 if(!D){D={users:{'黑鱼集团':{pass:hash('heiyu123'),admin:true}},me:null,posts:[
- {id:1,title:'【公告】《星海》开放预约，Day 60 回归',author:'黑鱼集团',topic:'公告',time:now()-3600e3,views:328,likes:56,content:'《星海》现在开放预约，想玩的评论区打一句预约\n明天 Day 60 回归。\n星海更新公告之后由黑鱼集团-运营技术部负责，会在这里发改进日志和话题。',imgs:[],replies:[{id:11,author:'路人甲',time:now()-3000e3,content:'预约！',likes:2}]},
- {id:2,title:'【讨论】像素游戏的地图应该多大？',author:'黑鱼集团',topic:'星海',time:now()-7200e3,views:215,likes:33,content:'水之城打算用分块大世界，2048 格起步，你们觉得先做码头还是先做北区？',imgs:[],replies:[]},
- {id:3,title:'【水】黑鱼今天又涨了一个粉',author:'黑鱼集团',topic:'闲聊',time:now()-9000e3,views:140,likes:18,content:'832 了，慢慢来。',imgs:[],replies:[]}
+ {id:1,title:'【公告】《星海》开放预约，Day 60 回归',author:'黑鱼集团',topic:'公告',time:now()-3600e3,views:0,likes:0,likedBy:[],content:'《星海》现在开放预约，想玩的评论区打一句预约\n明天 Day 60 回归。\n星海更新公告之后由黑鱼集团-运营技术部负责，会在这里发改进日志和话题。',imgs:[],replies:[]},
+ {id:2,title:'【讨论】像素游戏的地图应该多大？',author:'黑鱼集团',topic:'星海',time:now()-7200e3,views:0,likes:0,likedBy:[],content:'水之城打算用分块大世界，2048 格起步，你们觉得先做码头还是先做北区？',imgs:[],replies:[]},
+ {id:3,title:'【水】黑鱼今天又涨了一个粉',author:'黑鱼集团',topic:'闲聊',time:now()-9000e3,views:0,likes:0,likedBy:[],content:'832 了，慢慢来。',imgs:[],replies:[]}
  ]};save(D);}
 function me(){return D.me}
 function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -132,7 +132,7 @@ function notify(to,text){if(!D.users[to])D.users[to]={pass:hash('1234'),notices:
 window.openPost=id=>{const p=D.posts.find(x=>x.id===id);if(!p)return;p.views++;save(D);renderList();renderUser();
  const imgs=(p.imgs||[]).map(s=>`<img src="${s}">`).join('');
  const repl=p.replies.map(r=>`<div class="reply"><span class="avatar sm">${esc((r.author||'?')[0])}</span><div class="body"><div class="who">${esc(r.author)} · ${fmt(r.time)}</div><div>${esc(r.content).replace(/@([\u4e00-\u9fa5\w-]+)/g,'<span class="mention">@$1</span>')}</div><div class="ntc">👍 ${r.likes||0} <a href="javascript:;" onclick="likeReply(${p.id},${r.id})">赞</a></div></div></div>`).join('');
- p._liked=!!p._liked;
+ p._liked=(p.likedBy||[]).includes(me());
  showModal(`<button class="x" onclick="closeModal()">×</button><div class="detail"><h2>${esc(p.title)}</h2>
  <div class="meta" style="margin-bottom:10px"><span class="avatar sm">${esc(p.author[0])}</span><span>${esc(p.author)}</span><span>${fmt(p.time)}</span><span class="tag">${esc(p.topic)}</span></div>
  <div class="content">${esc(p.content)}</div>${imgs}
@@ -144,7 +144,7 @@ window.openPost=id=>{const p=D.posts.find(x=>x.id===id);if(!p)return;p.views++;s
  $('likeBtn').onclick=()=>{likePost(p.id)};
  $('rbtn').onclick=()=>sendReply(p.id);
 };
-window.likePost=id=>{const p=D.posts.find(x=>x.id===id);p.likes++;p._liked=true;save(D);openPost(id);};
+window.likePost=id=>{const p=D.posts.find(x=>x.id===id);if(!me()){closeModal();openAuth();return;}p.likedBy=p.likedBy||[];if(!p.likedBy.includes(me())){p.likedBy.push(me());p.likes++;}p._liked=true;save(D);openPost(id);};
 window.likeReply=(pid,rid)=>{const p=D.posts.find(x=>x.id===pid);const r=p.replies.find(x=>x.id===rid);r.likes=(r.likes||0)+1;save(D);openPost(pid);};
 function sendReply(pid){const p=D.posts.find(x=>x.id===pid);const msg=$('rtext').value.trim();if(!msg)return;if(!me()){closeModal();openAuth();return;}
  const r={id:now()+Math.floor(Math.random()*999),author:me(),time:now(),content:msg,likes:0};p.replies.push(r);
