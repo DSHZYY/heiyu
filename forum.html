@@ -167,7 +167,7 @@ window.openPost=id=>{if(!me()){openAuth();return;}const p=D.posts.find(x=>x.id==
  $('rbtn').onclick=()=>sendReply(p.id);
 };
 window.likePost=id=>{if(!me()){closeModal();openAuth();return;}const p=D.posts.find(x=>x.id===id);p.likedBy=p.likedBy||[];if(!p.likedBy.includes(me())){p.likedBy.push(me());p.likes++;}p._liked=true;save(D);openPost(id);};
-window.likeReply=(pid,rid)=>{if(!me()){closeModal();openAuth();return;}const p=D.posts.find(x=>x.id===pid);const r=p.replies.find(x=>x.id===rid);r.likes=(r.likes||0)+1;save(D);openPost(pid);};
+window.likeReply=(pid,rid)=>{if(!me()){closeModal();openAuth();return;}const p=D.posts.find(x=>x.id===pid);const r=p.replies.find(x=>x.id===rid);r.likedBy=r.likedBy||[];if(r.likedBy.includes(me()))return;r.likedBy.push(me());r.likes=(r.likes||0)+1;save(D);openPost(pid);};
 function sendReply(pid){const p=D.posts.find(x=>x.id===pid);const msg=$('rtext').value.trim();if(!msg)return;if(!me()){closeModal();openAuth();return;}
  const r={id:now()+Math.floor(Math.random()*999),author:me(),time:now(),content:msg,likes:0};p.replies.push(r);
  const ms=msg.match(/@([\u4e00-\u9fa5\w-]+)/g)||[];ms.forEach(m=>{const who=m.slice(1);if(D.users[who])notify(who,me()+' 在《'+p.title+'》里 @ 了你：'+msg.slice(0,50));});
