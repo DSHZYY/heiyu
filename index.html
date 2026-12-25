@@ -114,8 +114,8 @@ if(!D){D={users:{'黑鱼集团':{pass:hash('heiyu123'),admin:true}},me:null,post
 
 // 预置官方帖（不覆盖本机已有数据）
 (function(){
-  const official={id:9001,title:'国内免费、直接登录、写代码还不错的 AI 整理',author:'黑鱼集团-运营技术部',topic:'AI',time:Date.now()-60000,views:0,likes:0,likedBy:[],imgs:[],content:'不少人问不用代理、国内直接能用的免费 AI，整理一下：\n\n1. DeepSeek：网页/App 免费，写代码最推荐，逻辑和长代码都稳\n2. 豆包：免费，日常问答、写小脚本、文案都顺手\n3. 腾讯元宝：免费，可切 DeepSeek/混元，写代码和查资料都行\n4. 通义千问：免费，写代码、改 bug、读文档都可以\n5. 智谱清言：免费，GLM 系，代码和中文理解不错\n6. Kimi：免费，长文档、长代码读起来舒服\n\n写代码首选 DeepSeek 或通义；懒得挑就用豆包/元宝。都不用代理，手机号/微信登录就能用。',replies:[]};
-  if(!D.posts.some(p=>p.id===9001))D.posts.push(official);
+  const official={id:9001,title:'问一下：国内免费、直接能登录、写代码还行的 AI，你们用哪个？',author:'黑鱼集团-运营技术部',topic:'提问',time:Date.now()-60000,views:0,likes:0,likedBy:[],imgs:[],content:'想整一个不用代理、手机号就能登录的免费 AI 来写代码，想问下大家平时都用的哪个？\n\n主要看三点：\n1. 国内能不能直接用，不要折腾网络\n2. 免费额度够不够，别聊两句就没了\n3. 写代码、改 bug、读长文档靠不靠谱\n\n评论区说说你们的体验，最好带一句缺点，我挨个试试。',replies:[]};
+  const old=D.posts.find(p=>p.id===9001);if(old){old.title=official.title;old.content=official.content;old.topic=official.topic;}else{D.posts.push(official);}
 })();
 function me(){return D.me}
 function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
