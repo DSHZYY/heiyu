@@ -100,29 +100,36 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"P
 <script>
 (function(){
 const $=id=>document.getElementById(id);
-const KEY='heiyu_forum_v2', MAIL='heiyu@example.com';
+
+const API='https://heiyu-forum.pages.dev';
+const MAIL='heiyu@example.com';
 function hash(s){var h=2166136261;s='feiyu::'+s;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return 'h'+(h>>>0).toString(16);}
 function now(){return Date.now()}
-function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
-function save(d){localStorage.setItem(KEY,JSON.stringify(d))}
-let D=load();
-if(!D){D={users:{'黑鱼集团':{pass:hash('heiyu123'),admin:true}},me:null,posts:[
- {id:1,title:'【公告】《星海》开放预约，Day 60 回归',author:'黑鱼集团',topic:'公告',time:now()-3600e3,views:0,likes:0,likedBy:[],content:'《星海》现在开放预约，想玩的评论区打一句预约\n明天 Day 60 回归。\n星海更新公告之后由黑鱼集团-运营技术部负责，会在这里发改进日志和话题。',imgs:[],replies:[]},
- {id:2,title:'【讨论】像素游戏的地图应该多大？',author:'黑鱼集团',topic:'星海',time:now()-7200e3,views:0,likes:0,likedBy:[],content:'水之城打算用分块大世界，2048 格起步，你们觉得先做码头还是先做北区？',imgs:[],replies:[]},
- {id:3,title:'【水】黑鱼今天又涨了一个粉',author:'黑鱼集团',topic:'闲聊',time:now()-9000e3,views:0,likes:0,likedBy:[],content:'832 了，慢慢来。',imgs:[],replies:[]}
- ]};save(D);}
-
-// 预置官方帖（不覆盖本机已有数据）
-(function(){
-  const official={id:9001,title:'问一下：国内免费、直接能登录、写代码还行的 AI，你们用哪个？',author:'黑鱼集团-运营技术部',topic:'提问',time:Date.now()-60000,views:0,likes:0,likedBy:[],imgs:[],content:'想整一个不用代理、手机号就能登录的免费 AI 来写代码，想问下大家平时都用的哪个？\n\n主要看三点：\n1. 国内能不能直接用，不要折腾网络\n2. 免费额度够不够，别聊两句就没了\n3. 写代码、改 bug、读长文档靠不靠谱\n\n评论区说说你们的体验，最好带一句缺点，我挨个试试。',replies:[]};
-  const old=D.posts.find(p=>p.id===9001);if(old){old.title=official.title;old.content=official.content;old.topic=official.topic;}else{D.posts.push(official);}
-})();
+let D={users:{},me:null,posts:[],notices:[]};
+let CRED={name:null,pass:null};
+function saveCred(){try{localStorage.setItem('heiyu_cred',JSON.stringify(CRED))}catch(e){}}
+function loadCred(){try{const c=JSON.parse(localStorage.getItem('heiyu_cred')||'null');if(c&&c.name&&c.pass){CRED=c;D.me=c.name;}}catch(e){}}
+async function api(path,body){
+  const opt={method:body?'POST':'GET',headers:{'Content-Type':'application/json'}};
+  if(body)opt.body=JSON.stringify(body);
+  const r=await fetch(API+path,opt); const j=await r.json().catch(()=>({}));
+  if(!r.ok){ throw new Error(j.error||('请求失败 '+r.status)); }
+  return j;
+}
+async function loadPosts(){
+  const j=await api('/api/posts');
+  D.posts=(j.posts||[]).map(p=>({...p,likedBy:p.likedBy||[],replies:p.replies||[]}));
+  renderAll();
+}
+async function loadNotices(){
+  if(!me()){D.notices=[];return;}
+  try{ const j=await api('/api/notices?name='+encodeURIComponent(CRED.name)+'&pass='+encodeURIComponent(CRED.pass)); D.notices=j.notices||[]; renderUser(); }catch(e){}
+}
 function me(){return D.me}
 function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function fmt(t){const d=new Date(t);return (d.getMonth()+1)+'-'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
-// ---------- 顶部/登录 ----------
-function renderUser(){const b=$('userBtn');if(me()){b.textContent=me()+' 退出';}else b.textContent='登录';const nc=D.users[me()]&&D.users[me()].notices||[];const unread=nc.filter(n=>!n.read).length;$('ncount').textContent=unread;$('ncount').style.display=unread?'inline':'none';}
-$('userBtn').onclick=()=>{if(me()){D.me=null;save(D);renderUser();renderAll();}else openAuth();};
+function renderUser(){const b=$('userBtn');if(me()){b.textContent=me()+' 退出';}else b.textContent='登录';const nc=D.notices||[];const unread=nc.filter(n=>!n.read).length;$('ncount').textContent=unread;$('ncount').style.display=unread?'inline':'none';}
+$('userBtn').onclick=()=>{if(me()){D.me=null;CRED={name:null,pass:null};saveCred();D.notices=[];renderUser();renderAll();}else openAuth();};
 function openAuth(){showModal(`<button class="x" onclick="closeModal()">×</button><h2>登录 / 注册</h2>
  <input id="au" placeholder="用户名" maxlength="16"><input id="ap" type="password" placeholder="密码（至少4位）">
  <div class="slide" id="slider"><div class="fill"></div><div class="txt">按下滑块向右拖动 →</div><div class="knob" id="knob">»</div></div>
@@ -130,8 +137,8 @@ function openAuth(){showModal(`<button class="x" onclick="closeModal()">×</butt
  <button class="btn blue" id="loginBtn" style="width:100%;margin-top:8px">登录</button>
  <button class="btn ghost" id="regBtn" style="width:100%;margin-top:8px">注册新账号</button>`);
  initSlider();const tip=$('atip');function ok(){return $('slider').classList.contains('ok')}
- $('loginBtn').onclick=()=>{const n=$('au').value.trim(),p=$('ap').value;if(!ok())return tip.textContent='先拖动滑块';if(D.users[n]&&D.users[n].pass===hash(p)){D.me=n;save(D);closeModal();renderUser();renderAll();}else tip.textContent='用户名或密码不对';};
- $('regBtn').onclick=()=>{const n=$('au').value.trim(),p=$('ap').value;if(!ok())return tip.textContent='先拖动滑块';if(n.length<2)return tip.textContent='用户名太短';if(!D.users[n]&&p.length<4)return tip.textContent='密码至少4位';D.users[n]=D.users[n]||{pass:hash(p),notices:[]};D.me=n;save(D);closeModal();renderUser();renderAll();};
+ $('loginBtn').onclick=async()=>{const n=$('au').value.trim(),p=$('ap').value;if(!ok())return tip.textContent='先拖动滑块';try{const j=await api('/api/login',{name:n,pass:hash(p)});D.me=j.name;CRED={name:j.name,pass:hash(p)};saveCred();closeModal();renderUser();loadNotices();await loadPosts();}catch(e){tip.textContent=e.message;}};
+ $('regBtn').onclick=async()=>{const n=$('au').value.trim(),p=$('ap').value;if(!ok())return tip.textContent='先拖动滑块';if(n.length<2)return tip.textContent='用户名太短';if(p.length<4)return tip.textContent='密码至少4位';try{const j=await api('/api/register',{name:n,pass:hash(p)});D.me=j.name;CRED={name:j.name,pass:hash(p)};saveCred();closeModal();renderUser();loadNotices();await loadPosts();}catch(e){tip.textContent=e.message;}};
 }
 let slideOK=false;
 function initSlider(){const sl=$('slider'),kn=$('knob'),fill=sl.querySelector('.fill');let drag=false,sx=0,max=0;
@@ -140,7 +147,6 @@ function initSlider(){const sl=$('slider'),kn=$('knob'),fill=sl.querySelector('.
  const end=()=>{drag=false;if(!slideOK){kn.style.left='3px';fill.style.width='0'}};
  sl.addEventListener('mousedown',start);window.addEventListener('mousemove',move);window.addEventListener('mouseup',end);
  sl.addEventListener('touchstart',start,{passive:false});window.addEventListener('touchmove',move,{passive:false});window.addEventListener('touchend',end);}
-// ---------- 列表 ----------
 let curTopic='全部',curQ='';
 function renderTabs(){const ts=['全部',...new Set(D.posts.map(p=>p.topic))];$('tabs').innerHTML=ts.map(t=>`<button class="${t===curTopic?'on':''}" onclick="setTopic('${esc(t)}')">${esc(t)}</button>`).join('');}
 window.setTopic=t=>{curTopic=t;renderAll();};
@@ -151,13 +157,13 @@ function renderList(){let ps=D.posts.filter(p=>(curTopic==='全部'||p.topic===c
  $('notice').innerHTML=D.posts.filter(p=>p.topic==='公告').slice(0,3).map(p=>`<a onclick="openPost(${p.id})">${esc(p.title)}</a>`).join('')||'<div class="ntc">暂无公告</div>';
 }
 $('q').oninput=e=>{curQ=e.target.value;renderList();};
-// ---------- 弹窗 ----------
 window.closeModal=()=>{$('mask').classList.remove('show');};
 function showModal(html){$('modal').innerHTML=html;$('mask').classList.add('show');slideOK=false;}
 $('mask').onclick=e=>{if(e.target===$('mask'))closeModal();};
-// ---------- 帖子详情 ----------
-function notify(to,text){if(!D.users[to])D.users[to]={pass:hash('1234'),notices:[]};D.users[to].notices=D.users[to].notices||[];D.users[to].notices.unshift({text,time:now(),read:false});}
-window.openPost=id=>{if(!me()){openAuth();return;}const p=D.posts.find(x=>x.id===id);if(!p)return;p.views++;save(D);renderList();renderUser();
+window.openPost=async id=>{if(!me()){openAuth();return;}let p=D.posts.find(x=>x.id===id);if(!p)return;
+ // 刷新数据
+ try{ api('/api/view',{postId:id}).catch(()=>{}); await loadPosts(); }catch(e){}
+ p=D.posts.find(x=>x.id===id);if(!p)return;
  const imgs=(p.imgs||[]).map(s=>`<img src="${s}">`).join('');
  const repl=p.replies.map(r=>`<div class="reply"><span class="avatar sm">${esc((r.author||'?')[0])}</span><div class="body"><div class="who">${esc(r.author)} · ${fmt(r.time)}</div><div>${esc(r.content).replace(/@([\u4e00-\u9fa5\w-]+)/g,'<span class="mention">@$1</span>')}</div><div class="ntc">👍 ${r.likes||0} <a href="javascript:;" onclick="likeReply(${p.id},${r.id})">赞</a></div></div></div>`).join('');
  p._liked=(p.likedBy||[]).includes(me());
@@ -172,15 +178,12 @@ window.openPost=id=>{if(!me()){openAuth();return;}const p=D.posts.find(x=>x.id==
  $('likeBtn').onclick=()=>{likePost(p.id)};
  $('rbtn').onclick=()=>sendReply(p.id);
 };
-window.likePost=id=>{if(!me()){closeModal();openAuth();return;}const p=D.posts.find(x=>x.id===id);p.likedBy=p.likedBy||[];if(!p.likedBy.includes(me())){p.likedBy.push(me());p.likes++;}p._liked=true;save(D);openPost(id);};
-window.likeReply=(pid,rid)=>{if(!me()){closeModal();openAuth();return;}const p=D.posts.find(x=>x.id===pid);const r=p.replies.find(x=>x.id===rid);r.likedBy=r.likedBy||[];if(r.likedBy.includes(me()))return;r.likedBy.push(me());r.likes=(r.likes||0)+1;save(D);openPost(pid);};
-function sendReply(pid){const p=D.posts.find(x=>x.id===pid);const msg=$('rtext').value.trim();if(!msg)return;if(!me()){closeModal();openAuth();return;}
- const r={id:now()+Math.floor(Math.random()*999),author:me(),time:now(),content:msg,likes:0};p.replies.push(r);
- const ms=msg.match(/@([\u4e00-\u9fa5\w-]+)/g)||[];ms.forEach(m=>{const who=m.slice(1);if(D.users[who])notify(who,me()+' 在《'+p.title+'》里 @ 了你：'+msg.slice(0,50));});
- if(msg.includes('@黑鱼'))window.open('mailto:'+MAIL+'?subject='+encodeURIComponent('黑鱼论坛 @提醒')+'&body='+encodeURIComponent(me()+' 在《'+p.title+'》回复：'+msg),'_blank');
- save(D);openPost(pid);
+window.likePost=async id=>{if(!me()){closeModal();openAuth();return;}try{await api('/api/like',{name:CRED.name,pass:CRED.pass,postId:id});await loadPosts();openPost(id);}catch(e){toastMsg(e.message);}};
+window.likeReply=async(pid,rid)=>{if(!me()){closeModal();openAuth();return;}try{await api('/api/like',{name:CRED.name,pass:CRED.pass,replyId:rid});await loadPosts();openPost(pid);}catch(e){toastMsg(e.message);}};
+function toastMsg(t){const el=document.createElement('div');el.textContent=t;el.style.cssText='position:fixed;left:50%;top:15%;transform:translateX(-50%);background:#1e293b;color:#fff;padding:10px 18px;border-radius:8px;z-index:99;font-size:14px';document.body.appendChild(el);setTimeout(()=>el.remove(),2200);}
+async function sendReply(pid){if(!me()){closeModal();openAuth();return;}const msg=$('rtext').value.trim();if(!msg)return;
+ try{await api('/api/reply',{name:CRED.name,pass:CRED.pass,postId:pid,content:msg});await loadPosts();openPost(pid);}catch(e){toastMsg(e.message);}
 }
-// ---------- 发帖 ----------
 $('newBtn').onclick=()=>{
  if(!me()){openAuth();return;}
  showModal(`<button class="x" onclick="closeModal()">×</button><h2>发布帖子</h2>
@@ -192,15 +195,14 @@ $('newBtn').onclick=()=>{
  <button class="btn pink" id="pbtn" style="width:100%;margin-top:8px">发布</button>`);
  let imgs=[];
  $('pimgs').onchange=e=>{imgs=[];const files=[...e.target.files].slice(0,4);let left=files.length;if(!left)return;files.forEach(f=>{const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,900/im.width);const c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);imgs.push(c.toDataURL('image/jpeg',.72));left--;if(!left)$('ptip').textContent='已选 '+imgs.length+' 张图';};im.src=rd.result;};rd.readAsDataURL(f);});};
- $('pbtn').onclick=()=>{const t=$('ptitle').value.trim(),tp=$('ptopic').value.trim()||'闲聊',ct=$('pcontent').value.trim();if(!t)return $('ptip').textContent='标题不能为空';const p={id:now(),title:t,author:me(),topic:tp,time:now(),views:0,likes:0,content:ct,imgs,replies:[]};D.posts.push(p);
-  const ms=ct.match(/@([\u4e00-\u9fa5\w-]+)/g)||[];ms.forEach(m=>{const who=m.slice(1);if(D.users[who])notify(who,me()+' 在《'+t+'》里 @ 了你');});
-  if(ct.includes('@黑鱼'))window.open('mailto:'+MAIL+'?subject='+encodeURIComponent('黑鱼论坛 @提醒')+'&body='+encodeURIComponent(t+'\n'+ct.slice(0,500)),'_blank');
-  save(D);closeModal();renderAll();};
+ $('pbtn').onclick=async()=>{const t=$('ptitle').value.trim(),tp=$('ptopic').value.trim()||'闲聊',ct=$('pcontent').value.trim();if(!t)return $('ptip').textContent='标题不能为空';try{await api('/api/post',{name:CRED.name,pass:CRED.pass,title:t,topic:tp,content:ct,imgs});closeModal();await loadPosts();}catch(e){$('ptip').textContent=e.message;}};
 };
-// 铃铛收件箱
-$('bell').onclick=()=>{if(!me()){openAuth();return;}const ns=(D.users[me()].notices||[]);showModal(`<button class="x" onclick="closeModal()">×</button><h2>通知</h2><div class="inbox">${ns.map(n=>`<div>${esc(n.text)} <span class="ntc">· ${fmt(n.time)}</span></div>`).join('')||'<div class="ntc">暂时没有新通知</div>'}</div><button class="btn ghost" style="margin-top:10px" onclick="markRead()">全部标为已读</button>`);};
-window.markRead=()=>{if(me()&&D.users[me()].notices)D.users[me()].notices.forEach(n=>n.read=true);save(D);closeModal();renderUser();};
+$('bell').onclick=async()=>{if(!me()){openAuth();return;}await loadNotices();const ns=(D.notices||[]);showModal(`<button class="x" onclick="closeModal()">×</button><h2>通知</h2><div class="inbox">${ns.map(n=>`<div>${esc(n.text)} <span class="ntc">· ${fmt(n.time)}</span></div>`).join('')||'<div class="ntc">暂时没有新通知</div>'}</div><button class="btn ghost" style="margin-top:10px" onclick="markRead()">全部标为已读</button>`);};
+window.markRead=async()=>{if(!me())return;try{await api('/api/notices/read',{name:CRED.name,pass:CRED.pass});D.notices.forEach(n=>n.read=1);renderUser();closeModal();}catch(e){}};
 function renderAll(){renderTabs();renderList();renderUser();}
+loadCred();
 renderAll();
+loadPosts().catch(e=>{D.posts=[];renderAll();});
+if(me())loadNotices();
 })();
 </script></body></html>
