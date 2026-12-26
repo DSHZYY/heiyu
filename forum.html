@@ -82,6 +82,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"P
 <div class="top"><div class="logo">黑鱼论坛</div>
   <input class="search" id="q" placeholder="搜索帖子 / 话题">
   <div class="bell" id="bell">🔔<span id="ncount" style="display:none">0</span></div>
+  <button class="btn ghost" id="pmBtn">✉ 私信</button>
   <button class="btn ghost" id="userBtn">登录</button>
 </div>
 <div class="wrap">
@@ -160,20 +161,21 @@ $('q').oninput=e=>{curQ=e.target.value;renderList();};
 window.closeModal=()=>{$('mask').classList.remove('show');};
 function showModal(html){$('modal').innerHTML=html;$('mask').classList.add('show');slideOK=false;}
 $('mask').onclick=e=>{if(e.target===$('mask'))closeModal();};
+const viewedThisSession=new Set();
 window.openPost=async id=>{if(!me()){openAuth();return;}let p=D.posts.find(x=>x.id===id);if(!p)return;
- // 刷新数据
- try{ api('/api/view',{postId:id}).catch(()=>{}); await loadPosts(); }catch(e){}
+ // 刷新数据（观看数每次会话只加一次）
+ try{ if(!viewedThisSession.has(id)){viewedThisSession.add(id);api('/api/view',{postId:id}).catch(()=>{});} await loadPosts(); }catch(e){}
  p=D.posts.find(x=>x.id===id);if(!p)return;
  const imgs=(p.imgs||[]).map(s=>`<img src="${s}">`).join('');
- const repl=p.replies.map(r=>`<div class="reply"><span class="avatar sm">${esc((r.author||'?')[0])}</span><div class="body"><div class="who">${esc(r.author)} · ${fmt(r.time)}</div><div>${esc(r.content).replace(/@([\u4e00-\u9fa5\w-]+)/g,'<span class="mention">@$1</span>')}</div><div class="ntc">👍 ${r.likes||0} <a href="javascript:;" onclick="likeReply(${p.id},${r.id})">赞</a></div></div></div>`).join('');
+ const repl=p.replies.map(r=>`<div class="reply"><span class="avatar sm">${esc((r.author||'?')[0])}</span><div class="body"><div class="who">${esc(r.author)} · ${fmt(r.time)}</div><div>${esc(r.content).replace(/@([\u4e00-\u9fa5\w-]+)/g,'<span class="mention">@$1</span>')}</div><div class="ntc">👍 ${r.likes||0} <a href="javascript:;" onclick="likeReply(${p.id},${r.id})">${(r.likedBy||[]).includes(me())?'已赞':'赞'}</a></div></div></div>`).join('');
  p._liked=(p.likedBy||[]).includes(me());
  showModal(`<button class="x" onclick="closeModal()">×</button><div class="detail"><h2>${esc(p.title)}</h2>
  <div class="meta" style="margin-bottom:10px"><span class="avatar sm">${esc(p.author[0])}</span><span>${esc(p.author)}</span><span>${fmt(p.time)}</span><span class="tag">${esc(p.topic)}</span></div>
  <div class="content">${esc(p.content)}</div>${imgs}
- <div class="tools"><button id="likeBtn" class="${p._liked?'on':''}" onclick="likePost(${p.id})">👍 赞 ${p.likes}</button><span>👁 ${p.views}</span>
- <a href="mailto:${MAIL}?subject=${encodeURIComponent('黑鱼论坛 · '+p.title)}&body=${encodeURIComponent('帖子：'+p.title+'\n'+p.content.slice(0,500))}" target="_blank">✉ 邮件分享/提醒</a></div>
+ <div class="tools"><button id="likeBtn" class="${p._liked?'on':''}" onclick="likePost(${p.id})">👍 ${p._liked?'已赞':'赞'} ${p.likes}</button><span>👁 ${p.views}</span>
+ <a href="javascript:;" onclick="openPM(${JSON.stringify(p.author)})">✉ 私信作者</a></div>
  <h4 style="margin:14px 0 4px">回复 (${p.replies.length})</h4>${repl||'<div class="ntc">还没有回复，来抢沙发</div>'}
- <div style="margin-top:10px"><textarea id="rtext" style="width:100%;min-height:70px;border:1px solid #e3e5e7;border-radius:8px;padding:10px;font-family:inherit" placeholder="写回复… 用 @黑鱼 可以提醒并邮件通知"></textarea>
+ <div style="margin-top:10px"><textarea id="rtext" style="width:100%;min-height:70px;border:1px solid #e3e5e7;border-radius:8px;padding:10px;font-family:inherit" placeholder="写回复… 用 @黑鱼 可以站内提醒"></textarea>
  <button class="btn blue" id="rbtn" style="margin-top:8px">发送回复</button></div></div>`);
  $('likeBtn').onclick=()=>{likePost(p.id)};
  $('rbtn').onclick=()=>sendReply(p.id);
@@ -200,9 +202,21 @@ $('newBtn').onclick=()=>{
 $('bell').onclick=async()=>{if(!me()){openAuth();return;}await loadNotices();const ns=(D.notices||[]);showModal(`<button class="x" onclick="closeModal()">×</button><h2>通知</h2><div class="inbox">${ns.map(n=>`<div>${esc(n.text)} <span class="ntc">· ${fmt(n.time)}</span></div>`).join('')||'<div class="ntc">暂时没有新通知</div>'}</div><button class="btn ghost" style="margin-top:10px" onclick="markRead()">全部标为已读</button>`);};
 window.markRead=async()=>{if(!me())return;try{await api('/api/notices/read',{name:CRED.name,pass:CRED.pass});D.notices.forEach(n=>n.read=1);renderUser();closeModal();}catch(e){}};
 function renderAll(){renderTabs();renderList();renderUser();}
+
+let PM={list:[]};
+async function loadPM(){ if(!me())return []; try{const j=await api('/api/messages?name='+encodeURIComponent(CRED.name)+'&pass='+encodeURIComponent(CRED.pass)); PM.list=j.messages||[]; await api('/api/messages/read',{name:CRED.name,pass:CRED.pass}); return PM.list;}catch(e){return [];} }
+window.openPM=async to=>{
+ if(!me()){openAuth();return;}
+ const conv={}; (PM.list||[]).forEach(m=>{const other=m.from_user===me()?m.to_user:m.from_user; (conv[other]=conv[other]||[]).push(m);});
+ const listHtml=Object.keys(conv).map(u=>`<div style="padding:8px 0;border-bottom:1px solid #eee"><b>${esc(u)}</b>：${esc((conv[u].slice(-1)[0]||{}).content||'')}<a href="javascript:;" onclick="openPM('${esc(u)}')" style="margin-left:8px;color:#00a1d6">回复</a></div>`).join('')||'<div class="ntc">还没有私信</div>';
+ showModal(`<button class="x" onclick="closeModal()">×</button><h2>私信</h2>${to?`<div class="ntc" style="margin-bottom:6px">发给：<b>${esc(to)}</b></div><textarea id="pmtext" style="width:100%;min-height:70px;border:1px solid #e3e5e7;border-radius:8px;padding:10px;font-family:inherit" placeholder="写私信…"></textarea><button class="btn blue" id="pmSend" style="margin-top:8px">发送私信</button><div style="height:10px"></div>`:''}<h4>消息记录</h4><div class="inbox">${listHtml}</div>`);
+ if(to){ $('pmSend').onclick=async()=>{const c=$('pmtext').value.trim(); if(!c)return; try{await api('/api/message',{name:CRED.name,pass:CRED.pass,to,content:c}); await loadPM(); await loadNotices(); openPM(); }catch(e){toastMsg(e.message);} };}
+};
+$('pmBtn').onclick=async()=>{ if(!me()){openAuth();return;} await loadPM(); openPM(); };
+
 loadCred();
 renderAll();
 loadPosts().catch(e=>{D.posts=[];renderAll();});
-if(me())loadNotices();
+if(me()){loadNotices();loadPM();}
 })();
 </script></body></html>
